@@ -2,252 +2,368 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>AMONG WORLD · Multiplayer</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; overflow: hidden; background: #091522; color: white; font-family: system-ui, Arial; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #091522; color: white; font-family: system-ui, Arial, sans-serif; }
+    body { touch-action: none; }
     canvas { display: block; width: 100vw; height: 100vh; }
-    #lobby { position: fixed; inset: 0; display: grid; place-items: center; background: #07111dd9; z-index: 10; }
-    .panel { width: min(390px, calc(100vw - 32px)); padding: 22px; border-radius: 18px; background: #172b42; border: 1px solid #ffffff35; }
-    .panel h1 { margin: 0 0 12px; }
-    input, select, button { width: 100%; margin-top: 8px; padding: 12px; border-radius: 10px; border: 1px solid #ffffff45; font-size: 15px; }
+    #hud { position: fixed; inset: 0; pointer-events: none; }
+    .badge { position: absolute; top: 12px; padding: 9px 12px; border: 1px solid #ffffff35; border-radius: 12px; background: #101d2ddd; font-size: 13px; font-weight: 800; }
+    #connection { left: 12px; }
+    #roomLabel { right: 12px; }
+    #controlsHint { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); padding: 7px 10px; border-radius: 10px; background: #101d2ddd; font-size: 12px; white-space: nowrap; }
+    #lobby { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: #07111de8; overflow: auto; }
+    .panel { width: min(390px, calc(100vw - 32px)); padding: 22px; border: 1px solid #ffffff35; border-radius: 18px; background: #172b42; box-shadow: 0 18px 60px #0009; }
+    .panel h1 { margin: 0 0 8px; }
+    .panel p { color: #c6d8e8; font-size: 13px; line-height: 1.4; }
+    input, select, button { width: 100%; margin-top: 8px; padding: 12px; border: 1px solid #ffffff45; border-radius: 10px; font-size: 15px; }
     input, select { background: #0e2033; color: white; }
-    button { border: 0; background: #21b77a; color: #05291b; font-weight: 900; cursor: pointer; }
+    button { border: 0; background: #21b77a; color: #05291b; font-weight: 900; cursor: pointer; touch-action: manipulation; }
+    button:disabled { opacity: .55; cursor: wait; }
     .row { display: flex; gap: 8px; }
     .row button { flex: 1; }
-    #roomCode { display: none; margin-top: 12px; padding: 10px; text-align: center; border: 1px dashed #7ec8ff; border-radius: 10px; letter-spacing: 3px; }
+    #roomCode { display: none; margin-top: 12px; padding: 10px; border: 1px dashed #7ec8ff; border-radius: 10px; text-align: center; font-weight: 900; letter-spacing: 3px; }
     #players { display: grid; gap: 6px; margin-top: 12px; }
-    .player { display: flex; align-items: center; gap: 8px; padding: 8px; background: #0e2033; border-radius: 8px; }
-    .dot { width: 12px; height: 12px; border-radius: 50%; }
+    .player { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; background: #0e2033; }
+    .dot { width: 13px; height: 13px; flex: 0 0 13px; border-radius: 50%; }
+    #error { min-height: 18px; margin-bottom: 0; color: #ff9a9a; }
+    #joystick { position: fixed; z-index: 3; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); width: 126px; height: 126px; display: none; border: 2px solid #ffffff88; border-radius: 50%; background: #ffffff24; touch-action: none; }
+    #knob { position: absolute; left: 39px; top: 39px; width: 44px; height: 44px; border: 2px solid white; border-radius: 50%; background: #ffffffd9; pointer-events: none; }
+    @media (pointer: coarse) { #joystick { display: block; } #controlsHint { top: 58px; } }
+    @media (orientation: portrait) { #controlsHint { top: 58px; font-size: 11px; } }
   </style>
 </head>
 <body>
-  <canvas id="game"></canvas>
+  <canvas id="game" aria-label="Partida multijugador"></canvas>
+  <div id="hud">
+    <div id="connection" class="badge">Conectando…</div>
+    <div id="roomLabel" class="badge">Sin sala</div>
+    <div id="controlsHint">Muévete con WASD o flechas · en móvil usa el joystick</div>
+  </div>
+  <div id="joystick" aria-label="Joystick"><div id="knob"></div></div>
 
   <div id="lobby">
-    <div class="panel">
+    <main class="panel">
       <h1>🚀 AMONG WORLD</h1>
-      <input id="name" maxlength="18" placeholder="Tu nombre" value="Jugador">
-      <select id="visibility">
+      <p>Multijugador online: crea una sala y comparte el código con tus amigos.</p>
+      <input id="name" maxlength="18" autocomplete="nickname" placeholder="Tu nombre" value="Jugador">
+      <select id="visibility" aria-label="Visibilidad de sala">
         <option value="private">Sala privada</option>
         <option value="public">Sala pública</option>
       </select>
       <div class="row">
-        <button id="create">Crear sala</button>
-        <button id="join">Entrar</button>
+        <button id="create" type="button">Crear sala</button>
+        <button id="join" type="button">Entrar con código</button>
       </div>
-      <input id="code" maxlength="6" placeholder="Código de sala" style="text-transform:uppercase">
+      <input id="code" maxlength="6" autocomplete="off" placeholder="Código de sala" style="text-transform:uppercase">
       <div id="roomCode"></div>
-      <div id="players"></div>
-      <button id="start" style="display:none">Comenzar partida</button>
-    </div>
+      <div id="players" aria-live="polite"></div>
+      <button id="start" type="button" style="display:none">Comenzar partida</button>
+      <p id="error" role="status"></p>
+    </main>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
-    const canvas = document.getElementById("game");
-    const ctx = canvas.getContext("2d");
-    const lobby = document.getElementById("lobby");
-    const socket = io();
+    (() => {
+      const WORLD = { width: 1500, height: 950 };
+      const PLAYER_RADIUS = 22;
+      const SPEED = 230;
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const lobby = document.getElementById("lobby");
+      const joystick = document.getElementById("joystick");
+      const knob = document.getElementById("knob");
+      const connection = document.getElementById("connection");
+      const socket = io({ transports: ["websocket", "polling"] });
+      const remotePlayers = new Map();
+      const keys = new Set();
 
-    let room = null;
-    let isHost = false;
-    let localPlayerId = null;
-    let localX = 750;
-    let localY = 530;
-    let inputX = 0;
-    let inputY = 0;
+      let room = null;
+      let localPlayerId = null;
+      let isHost = false;
+      let localPlayer = null;
+      let cameraX = WORLD.width / 2;
+      let cameraY = WORLD.height / 2;
+      let joystickInput = { x: 0, y: 0 };
+      let joystickPointer = null;
+      let lastSentAt = 0;
+      let previousFrame = performance.now();
+      let playing = false;
 
-    const remotePlayers = new Map();
+      function resize() {
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(innerWidth * ratio);
+        canvas.height = Math.round(innerHeight * ratio);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      }
+      addEventListener("resize", resize);
+      resize();
 
-    function resize() {
-      canvas.width = innerWidth * devicePixelRatio;
-      canvas.height = innerHeight * devicePixelRatio;
-      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    }
-    addEventListener("resize", resize);
-    resize();
+      function setError(message = "") {
+        document.getElementById("error").textContent = message;
+      }
 
-    function renderLobby(data) {
-      room = data;
-      document.getElementById("roomCode").style.display = "block";
-      document.getElementById("roomCode").textContent = `CÓDIGO: ${data.code}`;
-      document.getElementById("start").style.display = isHost ? "block" : "none";
+      function safeName(name) {
+        return String(name || "Jugador").trim().slice(0, 18) || "Jugador";
+      }
 
-      const container = document.getElementById("players");
-      container.innerHTML = data.players.map(p => `
-        <div class="player">
-          <span class="dot" style="background:${p.color}"></span>
-          <span>${escapeHtml(p.name)}</span>
-          ${p.id === localPlayerId ? "<b>(tú)</b>" : ""}
-        </div>
-      `).join("");
+      function renderLobby(data) {
+        room = data;
+        document.getElementById("roomCode").style.display = "block";
+        document.getElementById("roomCode").textContent = `CÓDIGO: ${data.code}`;
+        document.getElementById("roomLabel").textContent = `Sala ${data.code}`;
+        document.getElementById("start").style.display = isHost && data.state === "lobby" ? "block" : "none";
+        const container = document.getElementById("players");
+        container.replaceChildren();
+        for (const player of data.players) {
+          const row = document.createElement("div");
+          row.className = "player";
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          dot.style.backgroundColor = player.color;
+          const playerName = document.createElement("span");
+          playerName.textContent = player.name;
+          row.append(dot, playerName);
+          if (player.id === localPlayerId) {
+            const you = document.createElement("b");
+            you.textContent = "(tú)";
+            row.append(you);
+            localPlayer = { ...player };
+          } else {
+            const previous = remotePlayers.get(player.id);
+            remotePlayers.set(player.id, { ...player, x: previous?.x ?? player.x, y: previous?.y ?? player.y });
+          }
+        }
+        const present = new Set(data.players.map(player => player.id));
+        for (const playerId of remotePlayers.keys()) {
+          if (!present.has(playerId)) remotePlayers.delete(playerId);
+        }
+        if (data.state === "playing") beginGame();
+      }
 
-      if (data.state === "playing") lobby.style.display = "none";
+      function beginGame() {
+        playing = true;
+        lobby.style.display = "none";
+        previousFrame = performance.now();
+      }
 
-      for (const p of data.players) {
-        if (p.id === localPlayerId) {
-          localX = p.x ?? localX;
-          localY = p.y ?? localY;
-        } else {
-          remotePlayers.set(p.id, { name: p.name, color: p.color, x: p.x ?? 750, y: p.y ?? 530 });
+      function handleRoomResult(result) {
+        if (!result?.ok) {
+          setError(result?.error || "No se pudo conectar con la sala.");
+          return;
+        }
+        localPlayerId = socket.id;
+        isHost = !!result.isHost;
+        setError("");
+        renderLobby(result.room);
+      }
+
+      socket.on("connect", () => {
+        connection.textContent = "🟢 Conectado";
+        connection.style.color = "#8ff0b2";
+      });
+      socket.on("disconnect", () => {
+        connection.textContent = "🔴 Desconectado · reconectando…";
+        connection.style.color = "#ff9a9a";
+      });
+      socket.on("connect_error", () => {
+        connection.textContent = "🔴 Sin conexión al servidor";
+        connection.style.color = "#ff9a9a";
+      });
+      socket.on("room:update", renderLobby);
+      socket.on("game:starting", ({ room: startingRoom }) => {
+        if (startingRoom) renderLobby(startingRoom);
+        beginGame();
+      });
+      socket.on("game:state", payload => {
+        if (!payload || payload.playerId === localPlayerId) return;
+        const previous = remotePlayers.get(payload.playerId) || {};
+        remotePlayers.set(payload.playerId, {
+          ...previous,
+          id: payload.playerId,
+          name: payload.name || previous.name || "Jugador",
+          color: payload.color || previous.color || "#3b82f6",
+          x: Number(payload.x),
+          y: Number(payload.y)
+        });
+      });
+      socket.on("player:left", ({ playerId } = {}) => remotePlayers.delete(playerId));
+
+      document.getElementById("create").addEventListener("click", event => {
+        setError("");
+        event.currentTarget.disabled = true;
+        socket.emit("room:create", {
+          name: safeName(document.getElementById("name").value),
+          visibility: document.getElementById("visibility").value
+        }, result => {
+          event.currentTarget.disabled = false;
+          handleRoomResult(result);
+        });
+      });
+
+      document.getElementById("join").addEventListener("click", event => {
+        setError("");
+        const code = document.getElementById("code").value.trim().toUpperCase();
+        if (!code) return setError("Escribe el código de la sala.");
+        event.currentTarget.disabled = true;
+        socket.emit("room:join", { code, name: safeName(document.getElementById("name").value) }, result => {
+          event.currentTarget.disabled = false;
+          handleRoomResult(result);
+        });
+      });
+
+      document.getElementById("start").addEventListener("click", event => {
+        event.currentTarget.disabled = true;
+        socket.emit("room:start", {}, result => {
+          event.currentTarget.disabled = false;
+          if (!result?.ok) setError(result?.error || "No se pudo iniciar la partida.");
+        });
+      });
+
+      addEventListener("keydown", event => {
+        const key = event.key.toLowerCase();
+        if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+        keys.add(key);
+      });
+      addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+      addEventListener("blur", () => keys.clear());
+
+      function updateJoystick(event) {
+        const rect = joystick.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        const maxRadius = rect.width * 0.34;
+        const dx = event.clientX - centerX;
+        const dy = event.clientY - centerY;
+        const distance = Math.min(Math.hypot(dx, dy), maxRadius);
+        const angle = Math.atan2(dy, dx);
+        const offsetX = Math.cos(angle) * distance;
+        const offsetY = Math.sin(angle) * distance;
+        knob.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+        joystickInput = { x: offsetX / maxRadius, y: offsetY / maxRadius };
+      }
+
+      joystick.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        joystickPointer = event.pointerId;
+        joystick.setPointerCapture(event.pointerId);
+        updateJoystick(event);
+      });
+      joystick.addEventListener("pointermove", event => {
+        if (event.pointerId === joystickPointer) updateJoystick(event);
+      });
+      function resetJoystick(event) {
+        if (event.pointerId !== joystickPointer) return;
+        joystickPointer = null;
+        joystickInput = { x: 0, y: 0 };
+        knob.style.transform = "translate(0, 0)";
+      }
+      joystick.addEventListener("pointerup", resetJoystick);
+      joystick.addEventListener("pointercancel", resetJoystick);
+
+      function getMovement() {
+        let x = joystickInput.x;
+        let y = joystickInput.y;
+        if (keys.has("a") || keys.has("arrowleft")) x -= 1;
+        if (keys.has("d") || keys.has("arrowright")) x += 1;
+        if (keys.has("w") || keys.has("arrowup")) y -= 1;
+        if (keys.has("s") || keys.has("arrowdown")) y += 1;
+        const magnitude = Math.hypot(x, y);
+        if (magnitude > 1) { x /= magnitude; y /= magnitude; }
+        return { x, y };
+      }
+
+      function moveAndSync(deltaSeconds, now) {
+        if (!playing || !localPlayer) return;
+        const movement = getMovement();
+        if (!movement.x && !movement.y) return;
+
+        localPlayer.x = Math.max(PLAYER_RADIUS, Math.min(WORLD.width - PLAYER_RADIUS,
+          localPlayer.x + movement.x * SPEED * deltaSeconds));
+        localPlayer.y = Math.max(PLAYER_RADIUS, Math.min(WORLD.height - PLAYER_RADIUS,
+          localPlayer.y + movement.y * SPEED * deltaSeconds));
+
+        // Limitar tráfico: posición compartida hasta 20 veces por segundo.
+        if (now - lastSentAt >= 50 && socket.connected) {
+          lastSentAt = now;
+          socket.emit("game:state", { x: localPlayer.x, y: localPlayer.y });
         }
       }
 
-      const ids = new Set(data.players.map(p => p.id));
-      for (const id of remotePlayers.keys()) {
-        if (!ids.has(id)) remotePlayers.delete(id);
-      }
-    }
-
-    function escapeHtml(value) {
-      const div = document.createElement("div");
-      div.textContent = value;
-      return div.innerHTML;
-    }
-
-    socket.on("room:update", renderLobby);
-
-    socket.on("game:starting", ({ room: startingRoom }) => {
-      room = startingRoom;
-      lobby.style.display = "none";
-      renderLobby(startingRoom);
-    });
-
-    socket.on("game:state", payload => {
-      if (!payload || payload.playerId === localPlayerId) return;
-      remotePlayers.set(payload.playerId, {
-        name: payload.name,
-        color: payload.color,
-        x: payload.x,
-        y: payload.y
-      });
-    });
-
-    socket.on("player:left", ({ playerId }) => {
-      remotePlayers.delete(playerId);
-    });
-
-    document.getElementById("create").onclick = () => {
-      socket.emit("room:create", {
-        name: document.getElementById("name").value,
-        visibility: document.getElementById("visibility").value
-      }, result => {
-        if (!result.ok) return alert(result.error);
-        localPlayerId = socket.id;
-        isHost = true;
-        renderLobby(result.room);
-      });
-    };
-
-    document.getElementById("join").onclick = () => {
-      const code = document.getElementById("code").value.trim().toUpperCase();
-      if (!code) return alert("Escribe el código de sala.");
-      socket.emit("room:join", {
-        code,
-        name: document.getElementById("name").value
-      }, result => {
-        if (!result.ok) return alert(result.error);
-        localPlayerId = socket.id;
-        isHost = result.isHost;
-        renderLobby(result.room);
-      });
-    };
-
-    document.getElementById("start").onclick = () => {
-      socket.emit("room:start", {}, result => {
-        if (!result?.ok) alert(result?.error || "No se pudo iniciar.");
-      });
-    };
-
-    const keys = new Set();
-    addEventListener("keydown", event => {
-      keys.add(event.key.toLowerCase());
-    });
-    addEventListener("keyup", event => {
-      keys.delete(event.key.toLowerCase());
-    });
-
-    function updateMovement() {
-      inputX = 0;
-      inputY = 0;
-      if (keys.has("w") || keys.has("arrowup") || keys.has("8")) inputY -= 1;
-      if (keys.has("s") || keys.has("arrowdown") || keys.has("2")) inputY += 1;
-      if (keys.has("a") || keys.has("arrowleft") || keys.has("4")) inputX -= 1;
-      if (keys.has("d") || keys.has("arrowright") || keys.has("6")) inputX += 1;
-
-      if (!inputX && !inputY) return;
-      const length = Math.hypot(inputX, inputY) || 1;
-      localX = Math.max(20, Math.min(innerWidth - 20, localX + inputX / length * 4));
-      localY = Math.max(20, Math.min(innerHeight - 20, localY + inputY / length * 4));
-
-      if (room?.state === "playing") {
-        socket.emit("game:state", { x: localX, y: localY });
-      }
-    }
-
-    function drawCharacter(x, y, color, name, isLocal = false) {
-      ctx.save();
-      ctx.translate(x - 750 + innerWidth / 2, y - 530 + innerHeight / 2);
-
-      ctx.fillStyle = "#0008";
-      ctx.beginPath();
-      ctx.ellipse(0, 24, 24, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 22, 28, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#aeeaff";
-      ctx.beginPath();
-      ctx.ellipse(8, -8, 12, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = isLocal ? "#ffffff" : "#0b1320";
-      ctx.lineWidth = isLocal ? 3 : 2;
-      ctx.stroke();
-
-      ctx.fillStyle = "white";
-      ctx.strokeStyle = "#07111d";
-      ctx.lineWidth = 4;
-      ctx.font = "bold 12px system-ui";
-      ctx.textAlign = "center";
-      ctx.strokeText(name, 0, -38);
-      ctx.fillText(name, 0, -38);
-      ctx.restore();
-    }
-
-    function draw() {
-      ctx.clearRect(0, 0, innerWidth, innerHeight);
-      ctx.fillStyle = "#091522";
-      ctx.fillRect(0, 0, innerWidth, innerHeight);
-
-      ctx.strokeStyle = "#1a3550";
-      ctx.lineWidth = 1;
-      for (let x = 0; x < innerWidth; x += 80) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, innerHeight); ctx.stroke();
-      }
-      for (let y = 0; y < innerHeight; y += 80) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(innerWidth, y); ctx.stroke();
+      function drawCharacter(player, isLocal = false) {
+        const screenX = player.x - cameraX + innerWidth / 2;
+        const screenY = player.y - cameraY + innerHeight / 2;
+        if (screenX < -60 || screenY < -65 || screenX > innerWidth + 60 || screenY > innerHeight + 65) return;
+        ctx.save();
+        ctx.translate(screenX, screenY);
+        ctx.fillStyle = "#0008";
+        ctx.beginPath();
+        ctx.ellipse(0, 23, 24, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = player.color || "#ef4444";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, PLAYER_RADIUS, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#aeeaff";
+        ctx.beginPath();
+        ctx.ellipse(8, -8, 12, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isLocal ? "#ffffff" : "#0b1320";
+        ctx.lineWidth = isLocal ? 3 : 2;
+        ctx.stroke();
+        ctx.font = "bold 12px system-ui";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#07111d";
+        ctx.fillStyle = "#fff";
+        ctx.strokeText(player.name, 0, -38);
+        ctx.fillText(player.name, 0, -38);
+        ctx.restore();
       }
 
-      updateMovement();
-
-      if (room?.state === "playing") {
-        const local = room.players?.find(p => p.id === localPlayerId);
-        drawCharacter(localX, localY, local?.color || "#ef4444", local?.name || "Tú", true);
-        for (const player of remotePlayers.values()) {
-          drawCharacter(player.x, player.y, player.color, player.name);
+      function drawWorld() {
+        ctx.fillStyle = "#091522";
+        ctx.fillRect(0, 0, innerWidth, innerHeight);
+        const left = innerWidth / 2 - cameraX;
+        const top = innerHeight / 2 - cameraY;
+        ctx.save();
+        ctx.translate(left, top);
+        ctx.fillStyle = "#102437";
+        ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+        ctx.strokeStyle = "#1c3b53";
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= WORLD.width; x += 80) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD.height); ctx.stroke();
         }
+        for (let y = 0; y <= WORLD.height; y += 80) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD.width, y); ctx.stroke();
+        }
+        ctx.strokeStyle = "#5b87a3";
+        ctx.lineWidth = 5;
+        ctx.strokeRect(0, 0, WORLD.width, WORLD.height);
+        ctx.restore();
       }
 
-      requestAnimationFrame(draw);
-    }
-
-    draw();
+      function frame(now) {
+        const deltaSeconds = Math.min((now - previousFrame) / 1000, 0.05);
+        previousFrame = now;
+        moveAndSync(deltaSeconds, now);
+        if (localPlayer) {
+          cameraX = Math.max(innerWidth / 2, Math.min(WORLD.width - innerWidth / 2, localPlayer.x));
+          cameraY = Math.max(innerHeight / 2, Math.min(WORLD.height - innerHeight / 2, localPlayer.y));
+        }
+        drawWorld();
+        if (playing && localPlayer) {
+          drawCharacter(localPlayer, true);
+          for (const player of remotePlayers.values()) drawCharacter(player);
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
   </script>
 </body>
 </html>

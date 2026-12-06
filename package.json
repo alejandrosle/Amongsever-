@@ -1,14 +1,14 @@
 {
-  "name": "among-world-server",
+  "name": "among-world-online",
   "version": "1.0.0",
   "private": true,
-  "description": "Servidor multijugador de prueba para AMONG WORLD",
+  "description": "Servidor online inicial para AMONG WORLD",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
     "express": "^4.21.2",

@@ -1,5 +1,6 @@
 const express = require("express");
 const http = require("http");
+const path = require("path");
 const { Server } = require("socket.io");
 const crypto = require("crypto");
 
@@ -15,7 +16,9 @@ const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 10;
 const rooms = new Map();
 
-app.use(express.static("public"));
+// El juego está en la raíz del repositorio; los recursos adicionales pueden ir en /public.
+app.use(express.static(path.join(__dirname, "public")));
+app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
 app.get("/health", (_req, res) => res.json({ ok: true, service: "among-world-online" }));
 
 function makeCode() {

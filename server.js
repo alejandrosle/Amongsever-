@@ -102,6 +102,13 @@ io.on("connection", socket => {
     const code = String(data.code || "").trim().toUpperCase();
     const room = rooms.get(code);
     if (!room) return ack({ ok: false, error: "No existe esa sala. Revisa el código." });
+
+    // No abandonar y volver a insertar al mismo socket: si era el único
+    // jugador, leaveRoom eliminaba la sala del Map y dejaba esta referencia huérfana.
+    if (socket.data.roomCode === code && room.players.has(socket.id)) {
+      return ack({ ok: true, room: publicRoom(room), isHost: room.hostId === socket.id });
+    }
+
     if (room.state !== "lobby") return ack({ ok: false, error: "La partida ya ha comenzado." });
     if (room.players.size >= MAX_PLAYERS) return ack({ ok: false, error: "La sala está llena." });
 
